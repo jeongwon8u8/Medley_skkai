@@ -1,0 +1,4 @@
+cohort,initial,eligible,conditional,ineligible,moca_mean,moca_sd,age_mean,age_sd
+pd_eeg,110,110,0,0,25.1727,3.1356,66.1091,9.3724
+iowa,100,100,0,0,24.31,4.0244,68.53,8.0559
+total,210,210,0,0,24.7619,3.6036,67.2619,8.833

@@ -50,3 +50,20 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Portable PD pipeline: local data and export locations
+*.fdt
+*.pem
+*.key
+/dataset/private/
+/dataset/packages/
+/packages/
+**/fold_[1-5].json
+EEG_Dataset.zip
+Clinical_Dataset.zip
+Multimodal_Dataset.zip
+!dataset/eda/tables/final_main_channels.csv
+!dataset/eda/tables/fold_summary.csv
+!dataset/eda/tables/package_size_summary.csv
+!dataset/eda/tables/preprocessing_summary.csv
+!dataset/eda/tables/final_cohort_summary.csv

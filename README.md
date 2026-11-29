@@ -86,3 +86,7 @@ python -m compileall -q src
 ## 공개 범위
 
 처음에는 **Private repository**로 만드는 것을 권장합니다. 데이터 접근권한, 협업자, 선행 코드 라이선스, 공개 가능한 결과물을 확인한 후 공개 여부를 결정하세요.
+
+## PD MoCA dataset
+
+See the [portable subject-level dataset pipeline](dataset/README.md) for configuration, aggregate EDA and private package loading.
