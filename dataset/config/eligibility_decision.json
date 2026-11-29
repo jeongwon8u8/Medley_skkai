@@ -1,0 +1,8 @@
+{
+ "iowa_nominal_microvolts_accepted": true,
+ "iowa_unit_status": "Convention-supported",
+ "iowa_dataset_specific_physical_unit_verified": false,
+ "use_existing_eeg_cache": true,
+ "official_checkpoint_required_before_model_training": true,
+ "official_checkpoint_blocks_split": false
+}

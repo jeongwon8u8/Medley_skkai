@@ -1,0 +1,30 @@
+{
+  "version": "step3-3-iowa-assumed-uv-v1",
+  "dataset_version": "step2-manifest",
+  "seed": 42,
+  "recording": "EO rest",
+  "channel_file": "channel_config.json",
+  "missing": "error",
+  "unit": {
+    "pd_eeg": "uV",
+    "iowa": "uV"
+  },
+  "output_unit": "uV/100",
+  "reference": "common20_car",
+  "hz": 200,
+  "bandpass": [
+    0.3,
+    45
+  ],
+  "notch": false,
+  "window_seconds": 5,
+  "stride_seconds": 5,
+  "patch_samples": 200,
+  "scale_uv": 100,
+  "artifact_flag_uv": 100,
+  "artifact_reject_uv": null,
+  "tail": "drop",
+  "subject_sampling": "uniform_subject_train_all_valid_windows_eval",
+  "format": "npz_float32",
+  "iowa_unit_evidence": "Assumed uV under MNE EEGLAB convention per instruction to proceed; physical unit unverified"
+}

@@ -1,0 +1,89 @@
+{
+  "common_20": [
+    "Fp1",
+    "Fp2",
+    "F7",
+    "F3",
+    "Fz",
+    "F4",
+    "F8",
+    "T7",
+    "C3",
+    "C4",
+    "T8",
+    "P7",
+    "P3",
+    "P4",
+    "P8",
+    "O1",
+    "O2",
+    "CP1",
+    "CP2",
+    "P6"
+  ],
+  "common_17": [
+    "Fp1",
+    "Fp2",
+    "F7",
+    "F3",
+    "Fz",
+    "F4",
+    "F8",
+    "T7",
+    "C3",
+    "C4",
+    "T8",
+    "P7",
+    "P3",
+    "P4",
+    "P8",
+    "O1",
+    "O2"
+  ],
+  "leapd_7": [
+    "P8",
+    "CP1",
+    "CP2",
+    "P6",
+    "O2",
+    "P4",
+    "F4"
+  ],
+  "canonical_channel_order": [
+    "Fp1",
+    "Fp2",
+    "F7",
+    "F3",
+    "Fz",
+    "F4",
+    "F8",
+    "T7",
+    "C3",
+    "C4",
+    "T8",
+    "P7",
+    "P3",
+    "P4",
+    "P8",
+    "O1",
+    "O2",
+    "CP1",
+    "CP2",
+    "P6"
+  ],
+  "excluded_channels": [
+    "Cz",
+    "Pz",
+    "PO7"
+  ],
+  "exclusion_reasons": {
+    "Cz": "No independent PD-EEG Cz",
+    "Pz": "Iowa online reference",
+    "PO7": "Missing in PD-EEG"
+  },
+  "channel_index_base": 0,
+  "dataset_root_folders": {
+    "pd_eeg": "ds007526",
+    "iowa": "ds004584"
+  }
+}

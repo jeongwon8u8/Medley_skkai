@@ -1,0 +1,12 @@
+{
+ "status":"authorized",
+ "outer_seed":42,
+ "outer_folds":5,
+ "inner_validation_fraction_of_development":0.20,
+ "inner_seed_rule":"outer_seed + one_based_fold_id",
+ "stratify_by":["cohort","moca_bin"],
+ "moca_bins":{"low":"<22","intermediate":">=22 and <26","high":">=26"},
+ "assignment_unit":"subject_uid",
+ "models":["EEG","Clinical","Fusion"],
+ "channel_configs":["common_20","common_17","leapd_7"]
+}

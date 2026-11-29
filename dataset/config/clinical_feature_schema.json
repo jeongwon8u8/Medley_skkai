@@ -1,0 +1,1 @@
+﻿{"schema_version":1,"subject_uid":"linkage only","inputs":{"age":{"type":"number","unit":"years"},"sex":{"type":"category","values":["F","M"]}},"target":{"column":"moca_total","table":"labels/targets.csv","role":"regression"}}
