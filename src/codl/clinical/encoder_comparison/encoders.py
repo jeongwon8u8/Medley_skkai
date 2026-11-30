@@ -63,11 +63,11 @@ class ClinicalEncoder(nn.Module):
 
 class TeamFT(nn.Module):
     """Use the original tokenizer, aggregation and head without copying team code."""
-    def __init__(self, train, repo):
+    def __init__(self, train, repo, categorical_indices=(1,)):
         super().__init__()
         sys.path.insert(0, str(Path(repo).resolve() / "src/codl/clinical"))
         from ft_clinical import ClinicalFT, DEFAULTS
-        self.model = ClinicalFT([i == 1 for i in range(train.shape[1])], DEFAULTS)
+        self.model = ClinicalFT([i in categorical_indices for i in range(train.shape[1])], DEFAULTS)
 
     def forward(self, x):
         return self.model(x, torch.zeros_like(x, dtype=torch.bool))

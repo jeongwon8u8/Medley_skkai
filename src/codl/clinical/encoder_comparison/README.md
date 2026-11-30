@@ -34,3 +34,33 @@ oof.csv는 환자·모델·fold·seed별 예측과 절대오차입니다. mae_by
 ## 후속 실험
 
 소형 TabM, TabICLv2 및 Ridge 기반 잔차 보정 실행 방법은 [FOLLOWUP.md](FOLLOWUP.md)에 있습니다. 영역별·게이트 추가 실험은 [supplement/README.md](supplement/README.md)를 참고하세요. 후속 집계와 추가 실험의 원본 OOF 입력으로 1차 실행 결과인 `oof.csv`를 사용할 수 있습니다. 출력 폴더는 저장소 바깥에 지정하세요.
+
+## 208명 통합 운동점수 실험
+
+아래 명령은 이 폴더에서 실행한다. 입력 및 결과 경로는 저장소 외부에 둔다. 기존 210명 split에서 PD-EEG 운동점수 결측 2명을 제외하고 108명과 Iowa 100명을 통합한다. 기준선은 age, sex, cohort이며 운동점수는 각 코호트의 train 통계로 표준화하고 코호트별 열로 추가한다. FT는 sex와 cohort를 범주형으로 처리한다.
+
+```bash
+python pooled_ridge.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/ridge"
+for seed in 7 17 27; do
+  python pooled_networks.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/ridge/oof_predictions.csv" "$FT_CHECKOUT" "$RESULTS/net" "$seed"
+done
+python pooled_summary.py "$RESULTS/ridge/oof_predictions.csv" "$RESULTS/net"
+```
+
+FT_CHECKOUT은 위에서 지정한 팀 FT 커밋의 체크아웃이다. 결과 summary.csv의 gain은 기준선 MAE에서 운동점수 추가 MAE를 뺀 값이다.
+
+## 기존 6개 조건의 파라미터 및 CPU 효율성 비교
+
+1차·후속·영역별/게이트 실험 산출물과 TabICLv2 체크포인트가 필요하다. BENCH_INPUT 아래에 다음 파일을 준비한다.
+
+- orig/oof_predictions.csv 및 orig/mae_summary.csv (1차 결과)
+- source/pd.tsv 및 source/iowa.tsv (각 코호트 participants.tsv)
+- source/moca_followup_5fold.zip (후속 실험 결과)
+- supplement/results/summary.csv (영역별/게이트 추가 실험 결과)
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python benchmark_efficiency.py "$BENCH_INPUT" "$FT_CHECKOUT" "$CHECKPOINT" "$RESULTS/efficiency.csv"
+python export_efficiency.py "$RESULTS/efficiency.csv" "$RESULTS/efficiency.xlsx"
+```
+
+모델 라이브러리 버전은 FOLLOWUP.md를 참고한다. Excel 내보내기는 openpyxl을 사용한다. 지연은 실행 환경에 따라 달라진다.

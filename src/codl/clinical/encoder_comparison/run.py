@@ -87,7 +87,7 @@ def predict(kind, x, y, seed, args):
         best = min(candidates, key=lambda m: np.mean(abs(m.predict(vx) - vy.numpy())))
         return best.predict(ex)
     torch.manual_seed(seed)
-    net = TeamFT(tx, args.team_repo) if kind == "team_ft" else ClinicalEncoder(kind, tx)
+    net = TeamFT(tx, args.team_repo, getattr(args, "categorical_indices", (1,))) if kind == "team_ft" else ClinicalEncoder(kind, tx)
     optimizer = torch.optim.AdamW(net.parameters(), lr=0.001, weight_decay=0.01)
     center = ty.mean()
     best, wait, state = float("inf"), 0, None
