@@ -38,6 +38,15 @@ class DatasetTests(unittest.TestCase):
                 self.assertEqual(item['eeg'].shape,(2,len(c[key]),5,200))
                 np.testing.assert_array_equal(item['eeg'][0,:,0,0],[c['common_20'].index(ch) for ch in c[key]])
                 self.assertEqual(item['artifact_flags'].tolist(),[False,True])
+            for spec in (['P8','CP1','O2'],'P8+cp1+O2'):
+                item=SubjectDataset(root,1,'train',spec)[0]
+                self.assertEqual(item['eeg'].shape,(2,3,5,200))
+                np.testing.assert_array_equal(item['eeg'][0,:,0,0],[c['common_20'].index(ch) for ch in ('P8','CP1','O2')])
+            c2=dict(c,my_set=['Fz','P4'])
+            (root/'config/channel_config.json').write_text(json.dumps(c2))
+            self.assertEqual(SubjectDataset(root,1,'train','my_set').channels,['Fz','P4'])
+            for bad in ('PO7+P8','Cz',['P8','P8'],'','unknown_set','excluded_channels'):
+                with self.assertRaises(ValueError): SubjectDataset(root,1,'train',bad)
             (root/'clinical/clinical_features.csv').unlink()
             self.assertNotIn('clinical',SubjectDataset(root,1,'train')[0])
             with self.assertRaises(ValueError): SubjectDataset(root,6,'train')

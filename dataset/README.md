@@ -20,6 +20,15 @@ dataset = SubjectDataset(Path("private_package_root"), fold_id=1,
 sample = dataset[0]
 ```
 
+## Channel selection (hyperparameter)
+
+`channel_config` accepts a named set from `config/channel_config.json` (`common_20`, `common_17`, `leapd_7`, or a new list added there), a list such as `['P8','CP1','O2']`, or a `+`-joined string such as `'P8+CP1+O2'`. Names are case-insensitive and the given order is kept. Only the 20 stored channels can be chosen; Cz, Pz and PO7 are not in this release. The returned EEG is `[W, len(channels), 5, 200]` and `dataset.channels` gives the order.
+
+```python
+SubjectDataset(root, 1, "train", channel_config="leapd_7")
+SubjectDataset(root, 1, "train", channel_config="P8+CP1+CP2+P6+O2+P4+F4+Fz")
+```
+
 Choose the root of the EEG, Clinical or Multimodal archive for the corresponding modality. Set channel_config to common_17 or leapd_7 for either EEG-bearing package. EEG is [W,C,5,200], clinical is an age/sex dictionary, and target is a scalar. Subject keys and cohort are linkage or evaluation metadata. In Colab or RunPod, extract to an authorized local storage root and pass that root. The loader was verified on Windows; hosted environments have not been executed. Use NumPy for EEG. The Clinical loader works without NumPy or EEG.
 
 ## Reproduce in private workspaces
