@@ -1,0 +1,9 @@
+# 데이터·가중치·결과는 올리지 않음 (환자 데이터, 큰 파일)
+moca_ft_work/
+*.zip
+*.pth
+*.pt
+*.npz
+predictions.csv
+__pycache__/
+.ipynb_checkpoints/
