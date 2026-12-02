@@ -1,0 +1,15 @@
+subject_uid,age,sex,education_years,moca_total,set_path,fdt_path,channels,points_per_epoch,epochs,sampling_hz
+brainlat:AR:sub-40001,75,M,18,26.0,EEG/AR/sub-40001/s40001_AR_PD_reject.set,EEG/AR/sub-40001/s401_AR_PD_reject.fdt,128,512,360,512
+brainlat:AR:sub-40006,74,M,12,25.0,EEG/AR/sub-40006/s40006_AR_PD_reject.set,EEG/AR/sub-40006/s406_AR_PD_reject.fdt,128,512,380,512
+brainlat:AR:sub-40008,70,M,15,20.0,EEG/AR/sub-40008/s40008_AR_PD_reject.set,EEG/AR/sub-40008/s408_AR_PD_reject.fdt,128,512,369,512
+brainlat:AR:sub-40010,76,M,18,29.0,EEG/AR/sub-40010/s40010_AR_PD_reject.set,EEG/AR/sub-40010/s410_AR_PD_reject.fdt,128,512,386,512
+brainlat:AR:sub-40011,65,M,18,20.0,EEG/AR/sub-40011/s40011_AR_PD_reject.set,EEG/AR/sub-40011/s411_AR_PD_reject.fdt,128,512,294,512
+brainlat:AR:sub-40012,65,M,7,25.0,EEG/AR/sub-40012/s40012_AR_PD_reject.set,EEG/AR/sub-40012/s412_AR_PD_reject.fdt,128,512,401,512
+brainlat:AR:sub-40013,72,M,15,25.0,EEG/AR/sub-40013/s40013_AR_PD_reject.set,EEG/AR/sub-40013/s413_AR_PD_reject.fdt,127,512,422,512
+brainlat:CL:sub-40001,77,F,7,20.0,EEG/CL/sub-40001/s40001_CH_PD_reject.set,EEG/CL/sub-40001/s401_CH_PD_reject.fdt,128,512,579,512
+brainlat:CL:sub-40004,57,M,11,22.0,EEG/CL/sub-40004/s40004_CH_PD_reject.set,EEG/CL/sub-40004/s404_CH_PD_reject.fdt,128,512,516,512
+brainlat:CL:sub-40006,62,F,19,23.0,EEG/CL/sub-40006/s40006_CH_PD_reject.set,EEG/CL/sub-40006/s406_CH_PD_reject.fdt,128,512,585,512
+brainlat:CL:sub-40009,72,M,12,27.0,EEG/CL/sub-40009/s40009_CH_PD_reject.set,EEG/CL/sub-40009/s409_CH_PD_reject.fdt,128,512,609,512
+brainlat:CL:sub-40011,71,F,5,15.0,EEG/CL/sub-40011/s40011_CH_PD_reject.set,EEG/CL/sub-40011/s411_CH_PD_reject.fdt,128,512,566,512
+brainlat:CL:sub-40015,70,F,20,28.0,EEG/CL/sub-40015/s00415_CH_PD_reject.set,EEG/CL/sub-40015/s415_CH_PD_reject.fdt,128,512,589,512
+brainlat:CL:sub-40021,75,F,3,16.0,EEG/CL/sub-40021/sub-40021_rs_eeg.set,EEG/CL/sub-40021/s6_sub-100021_rs_eeg.fdt,128,553984,1,512
