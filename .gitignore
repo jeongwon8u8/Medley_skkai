@@ -50,3 +50,8 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Keep incoming team research archives out of Git
+/private/
+compare.zip
+Clinical_Dataset.zip
