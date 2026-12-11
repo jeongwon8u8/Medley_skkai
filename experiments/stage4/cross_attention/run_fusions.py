@@ -1,11 +1,11 @@
-"""Select fusion candidates on validation, then evaluate one locked winner per fold."""
+"""Fit each predeclared fusion model on fixed folds and report locked OOF results."""
 
 import argparse
+import csv
 import hashlib
 import json
 import subprocess
 from pathlib import Path
-from types import ModuleType
 
 import numpy as np
 import torch
@@ -13,12 +13,9 @@ from torch import nn
 
 from codl.fusion.cross_attention import AgeSexTokenizer
 from codl.fusion.multimodal import METHODS, build_fusion, predict_with_details
-from run_fold import load_study, metrics, scale
+from run_fold import load_study, metrics, read_table, scale
 
 ROOT = Path(__file__).resolve().parents[3]
-LEGACY = {"residual_eeg_first": "A", "residual_clinical_first": "B",
-          "clinical_guided": "C", "static_selection": "Static"}
-LEGACY_COMMIT = "b8aa8b7"
 WEIGHTS = torch.linspace(0, 1, 21)
 
 
@@ -130,24 +127,6 @@ def train_candidate(method, config, x, train, val, target, folder):
     return result
 
 
-def legacy_predictions(study, fold, config, rows):
-    source = subprocess.check_output(
-        ["git", "show", f"{LEGACY_COMMIT}:src/codl/fusion/paired.py"], cwd=ROOT, text=True
-    )
-    module = ModuleType("paired_reference")
-    exec(compile(source, f"git:{LEGACY_COMMIT}:paired.py", "exec"), module.__dict__)
-    eeg, clinical, target, folds, _ = study
-    train, val, _ = folds[fold]
-    channels = config["channels"]
-    legacy_cfg = {"epochs": config["epochs"], "patience": config["patience"],
-                  "batch_size": config["batch_size"], "head_lr": config["lr"],
-                  "weight_decay": 0.01, "clip": 1.0}
-    pred, info, _ = module.compare(eeg[channels].reshape(len(target), -1), clinical,
-                                   target, train, val, rows, channels, config["seed"],
-                                   legacy_cfg, np.logspace(-1, 5, 13))
-    return pred, info
-
-
 def signature(paths):
     result = {}
     for key, path in paths.items():
@@ -161,14 +140,105 @@ def signature(paths):
     return result
 
 
+def evaluate_checkpoint(study, fold, checkpoint, device):
+    config, method = checkpoint["config"], checkpoint["method"]
+    x, (_, _, test), _, _ = inputs(study, fold, config["channels"], device)
+    model = make_model(method, config, device)
+    model.load_state_dict(checkpoint["state_dict"])
+    model.eval()
+    with torch.no_grad():
+        tensor, details = predict(model, x, test, method)
+    prediction = tensor.cpu().numpy()
+    if prediction.shape != (len(test),) or not np.isfinite(prediction).all():
+        raise RuntimeError("Invalid outer test predictions")
+    return test, prediction, details
+
+
+def assemble_oof(partitions, size):
+    """Restore canonical UID order and reject missing or repeated test patients."""
+    result = np.empty(size, dtype=float)
+    assigned = np.zeros(size, dtype=bool)
+    for rows, predicted in partitions:
+        rows, predicted = np.asarray(rows), np.asarray(predicted)
+        if (rows.ndim != 1 or rows.dtype.kind not in "iu" or predicted.shape != rows.shape
+                or (rows < 0).any() or (rows >= size).any()
+                or len(np.unique(rows)) != len(rows) or assigned[rows].any()
+                or not np.isfinite(predicted).all()):
+            raise ValueError("Invalid or overlapping fold predictions")
+        result[rows] = predicted
+        assigned[rows] = True
+    if not assigned.all():
+        raise ValueError("OOF predictions do not cover every patient")
+    return result
+
+
+def compare_oof(study, clinical_source, out, plan, manifest, device):
+    from oof_stats import summarize
+
+    _, _, target, folds, cohort = study
+    if sorted(plan["folds"]) != sorted(folds):
+        raise ValueError("Model comparison requires all five fixed folds")
+    if (plan["git_commit"] != manifest["git_commit"]
+            or plan["source_sha256"] != manifest["source_sha256"]
+            or any(plan[k] != manifest[k] for k in ("candidates", "budget", "folds"))):
+        raise ValueError("Validation plan and lock do not match")
+    candidates = plan["candidates"]
+    # Check every predeclared checkpoint before consuming the one-time test phase.
+    expected = manifest["checkpoint_sha256"]
+    for candidate in candidates:
+        for fold in folds:
+            relative = f"fold{fold}/{candidate['channels']}ch/{candidate['method']}/checkpoint.pt"
+            if hashlib.sha256((out / relative).read_bytes()).hexdigest() != expected.get(relative):
+                raise ValueError(f"Checkpoint differs from locked validation artifact: {relative}")
+    uids = sorted(row["subject_uid"] for row in
+                  read_table(clinical_source, "clinical/clinical_features.csv"))
+    fold_by_row = np.zeros(len(uids), dtype=int)
+    for fold, (_, _, rows) in folds.items():
+        fold_by_row[rows] = fold
+
+    results = out / "model_oof_test"
+    results.mkdir(mode=0o700)
+    predictions = {}
+    for candidate in candidates:
+        channels, method = candidate["channels"], candidate["method"]
+        model_id = f"{channels}ch_{method}"
+        pieces = []
+        for fold in sorted(folds):
+            path = out / f"fold{fold}/{channels}ch/{method}/checkpoint.pt"
+            checkpoint = torch.load(path, weights_only=True, map_location="cpu")
+            if (checkpoint["method"] != method or checkpoint["config"] !=
+                    {**plan["budget"], "channels": channels, "fold": fold,
+                     "clinical_encoder": plan["clinical_encoder"]}):
+                raise ValueError(f"Checkpoint differs from frozen validation plan: {path}")
+            rows, pred, details = evaluate_checkpoint(study, fold, checkpoint, device)
+            pieces.append((rows, pred))
+            if "gate" in details:
+                np.savez_compressed(results / f"{model_id}_fold{fold}_gate.npz",
+                                    gate=details["gate"].cpu().numpy(), cohort_order_rows=rows)
+        prediction = assemble_oof(pieces, len(target))
+        predictions.setdefault(channels, {})[method] = prediction
+        with (results / f"{model_id}.csv").open("x", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(("subject_uid", "cohort", "fold", "moca", "prediction", "absolute_error"))
+            writer.writerows(zip(uids, cohort, fold_by_row, target, prediction,
+                                 np.abs(target - prediction)))
+    report = {f"{channels}ch": summarize(target, cohort, models)
+              for channels, models in predictions.items()}
+    save_json(results / "report.json", {"protocol": "predeclared_model_comparison",
+                                        "bootstrap_draws": 10000, "bootstrap_seed": 7,
+                                        "holm_family": "all model pairs within each channel and cohort group",
+                                        "channels": report})
+    print(json.dumps({"model_channel_configurations": len(candidates), "subjects": len(target),
+                      "report": str(results / "report.json")}, ensure_ascii=False))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("validate", "test"))
+    parser.add_argument("phase", choices=("validate", "compare-oof"))
     for key in ("clinical", "cache7", "cache20", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--folds", nargs="+", type=int, choices=range(1, 6), default=list(range(1, 6)))
     parser.add_argument("--channels", nargs="+", type=int, choices=(7, 20), default=[7, 20])
-    parser.add_argument("--methods", nargs="+", choices=(*METHODS, *LEGACY), default=list(METHODS))
+    parser.add_argument("--methods", nargs="+", choices=METHODS, default=list(METHODS))
     parser.add_argument("--width", type=int, default=32)
     parser.add_argument("--rank", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=30)
@@ -179,95 +249,55 @@ def main():
     if (args.width < 4 or args.width % 4 or not 1 <= args.rank <= 8
             or min(args.epochs, args.patience) < 1):
         parser.error("Use a positive width divisible by 4, rank 1–8, and positive budgets")
-    if any(len(v) != len(set(v)) for v in (args.folds, args.channels, args.methods)):
-        parser.error("Duplicate folds, channels or methods")
+    if any(len(v) != len(set(v)) for v in (args.channels, args.methods)):
+        parser.error("Duplicate channels or methods")
     out = args.out.resolve()
     if out.is_relative_to(ROOT):
         parser.error("Keep all artifacts outside the repository")
     sources = {key: getattr(args, key) for key in ("clinical", "cache7", "cache20")}
     study = load_study(args.clinical, args.cache7, args.cache20)
     hashes = signature(sources)
-    manifest = out / "selection.json"
+    manifest = out / "validation_lock.json"
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if args.phase == "validate":
         out.mkdir(parents=True, exist_ok=False)
-        winners = {}
+        checkpoint_hashes = {}
+        folds = sorted(study[3])
         candidates = [{"method": method, "channels": channels} for channels in args.channels
                       for method in args.methods]
         budget = {"width": args.width, "rank": args.rank, "epochs": args.epochs,
                   "patience": args.patience, "seed": args.seed, "batch_size": 16, "lr": 1e-3}
-        save_json(out / "plan.json", {"candidates": candidates, "folds": args.folds,
+        save_json(out / "plan.json", {"candidates": candidates, "folds": folds,
                                      "budget": budget, "clinical_encoder": "age_sex",
                                      "source_sha256": hashes, "git_commit": revision})
-        for fold in args.folds:
-            entries = []
+        for fold in folds:
             for channels in args.channels:
                 x, (train, val, _), target, _ = inputs(study, fold, channels, args.device)
                 config = {**budget, "channels": channels, "fold": fold, "clinical_encoder": "age_sex"}
-                legacy = None
                 for method in args.methods:
                     relative = f"fold{fold}/{channels}ch/{method}"
                     folder = out / relative
                     folder.mkdir(parents=True)
-                    if method in LEGACY:
-                        if legacy is None:
-                            legacy = legacy_predictions(study, fold, config, val)
-                        pred, info = legacy
-                        result = {"method": method, "validation": scores(target[val], pred[LEGACY[method]]),
-                                  "trainable_parameters": (9 * channels + 24
-                                                           if method in ("clinical_guided", "static_selection") else None),
-                                  "reference": LEGACY_COMMIT, "fit_info": info}
-                        torch.save({"config": config, "method": method, "reference": LEGACY_COMMIT},
-                                   folder / "checkpoint.pt")
-                        save_json(folder / "validation.json", result)
-                    else:
-                        result = train_candidate(method, config, x, train, val, target, folder)
+                    result = train_candidate(method, config, x, train, val, target, folder)
+                    checkpoint_path = f"{relative}/checkpoint.pt"
+                    checkpoint_hashes[checkpoint_path] = hashlib.sha256(
+                        (out / checkpoint_path).read_bytes()
+                    ).hexdigest()
                     entry = {"path": relative, "method": method, "channels": channels,
                              "validation_mae": result["validation"]["mae"],
                              "trainable_parameters": result["trainable_parameters"]}
-                    entries.append(entry)
                     print(json.dumps({"fold": fold, **entry}), flush=True)
-            winners[str(fold)] = min(entries, key=lambda row: row["validation_mae"])
-        save_json(manifest, {"source_sha256": hashes, "git_commit": revision, "winners": winners})
+        save_json(manifest, {"source_sha256": hashes, "git_commit": revision,
+                             "candidates": candidates, "budget": budget, "folds": folds,
+                             "checkpoint_sha256": checkpoint_hashes})
     else:
         selected = json.loads(manifest.read_text())
         if hashes != selected["source_sha256"]:
-            parser.error("Inputs differ from validation selection")
+            parser.error("Inputs differ from validation lock")
         if revision != selected["git_commit"]:
-            parser.error("Git commit differs from validation selection")
-        # Reserve the directory before evaluating, so a completed run cannot be repeated accidentally.
-        results = out / "outer_test"
-        results.mkdir()
-        for key, winner in selected["winners"].items():
-            checkpoint = torch.load(out / winner["path"] / "checkpoint.pt",
-                                    weights_only=True, map_location="cpu")
-            config, method = checkpoint["config"], checkpoint["method"]
-            fold = int(key)
-            x, (_, _, test), target, cohort = inputs(study, fold, config["channels"], args.device)
-            details = {}
-            if method in LEGACY:
-                prediction = legacy_predictions(study, fold, config, test)[0][LEGACY[method]]
-            else:
-                model = make_model(method, config, args.device)
-                model.load_state_dict(checkpoint["state_dict"])
-                model.eval()
-                with torch.no_grad():
-                    tensor, details = predict(model, x, test, method)
-                prediction = tensor.cpu().numpy()
-            if not np.isfinite(prediction).all():
-                raise RuntimeError("Non-finite selected test predictions")
-            groups = {"all": np.ones(len(test), dtype=bool),
-                      "pd_eeg": cohort[test] == "pd_eeg", "iowa": cohort[test] == "iowa"}
-            record = {**winner, "metrics": {name: scores(target[test][mask], prediction[mask])
-                                           for name, mask in groups.items()}}
-            if "gate" in details:
-                np.savez_compressed(results / f"fold{fold}_gate.npz",
-                                    gate=details["gate"].cpu().numpy(), cohort_order_rows=test)
-            if method.startswith("prediction_"):
-                record["components"] = {name: scores(target[test], value.cpu().numpy())
-                                        for name, value in details.items()}
-            save_json(results / f"fold{fold}.json", record)
-            print(json.dumps({"fold": fold, **record}), flush=True)
+            parser.error("Git commit differs from validation lock")
+        compare_oof(study, args.clinical, out, json.loads((out / "plan.json").read_text()),
+                    selected, args.device)
 
 
 if __name__ == "__main__":

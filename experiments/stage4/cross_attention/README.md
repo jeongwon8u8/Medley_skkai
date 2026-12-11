@@ -85,27 +85,44 @@ python experiments/stage4/cross_attention/run_fusions.py validate \
   --out /workspace/private/fusion-cv-seed7
 ```
 
-후보와 예산은 plan.json에 저장됩니다. 각 후보의 validation 로그와
-checkpoint.pt는 같은 디렉터리 형식을 쓰고, selection.json에 각 외부
-fold의 validation MAE 최저 후보 하나를 확정합니다. 동률이면 사전 선언
-순서상 앞선 후보를 선택합니다. 위 명령에서 `validate`만 `test`로
-바꾸고 동일한 입력·출력 경로를 사용하면 선정된 후보만 outer test에
-보고됩니다. 데이터 해시와 Git 커밋이 일치해야 하며, 기존 outer_test
-디렉터리가 있으면 같은 경로에서 재평가하지 않습니다. 평가 단위는 환자이고,
-MAE·RMSE·R²·Pearson·Spearman을 보고합니다. 상관계수를 정의할 수 없으면
-null입니다. Outer test는 fold마다 validation으로 선택하는 절차의
-일반화 추정입니다.
+후보와 예산은 plan.json에 저장됩니다. 9개 Fusion 모델을 7ch와 20ch에서
+독립적으로 학습합니다. 모델별 각 fold에서 validation MAE가 가장 낮은
+checkpoint를 선택하고, 입력과 checkpoint의 SHA-256을 validation_lock.json에
+기록합니다. 기본 실험 수는 9개 모델 × 2개 채널 구성 × 5개 fold = 90개입니다.
 
-선택적으로 `--methods`에 9개 신경망 후보와
-`residual_eeg_first residual_clinical_first clinical_guided static_selection`을
-명시하면, `b8aa8b7`의 `paired.py`를 Git 객체에서 읽어 변경 없이
-210명 Age/Sex 및 동일 배정으로 비교합니다. 이 선택에는 scikit-learn이
-필요합니다. 레거시 결과의 학습 규칙은 원본을 유지하며, checkpoint.pt는
-해당 구현을 재실행하는 설정과 고정 참조를 담습니다. 원본 208명 운동점수
-실험의 성능과 직접 비교하는 설정은 아닙니다.
+## 동일 조건의 모델별 5-fold OOF 평가
 
-기본은 9개 설정 × 2개 채널 구성 × 5 folds = 시드당 validation 후보
-90개입니다. 레거시 4종도 포함하면 130개 후보 결과가 기록됩니다.
-원본 레거시 호출은 채널·fold당 한 번에 네 결과를 생성하므로 레거시 호출은
-10번입니다. test 보고는 전체 후보에 대해 반복하지 않고 fold당 하나,
-5개입니다.
+위 명령에서 `validate`만 `compare-oof`로 바꾸고 동일한 입력과 출력
+경로를 사용합니다. 사전에 선언된 각 모델·채널 조합의 선택된 checkpoint를
+해당 5개 outer test fold에서 한 번씩 평가합니다. 별도의 fold별 승자 선택
+단계는 없습니다. 입력과 checkpoint의 SHA-256, Git 커밋, 후보 목록,
+공통 예산이 validation 산출물과 일치해야 합니다.
+
+`model_oof_test/`에는 모델·채널 조합별 CSV와 `report.json`이 저장됩니다.
+CSV 열은 subject_uid, cohort, fold, moca, prediction, absolute_error입니다.
+모든 CSV는 정렬된 동일 UID 순서를 사용하며 각 환자는 모델마다 한 번
+등장합니다. 환자별 결과는 Git 밖의 비공개 경로에 보관합니다. 같은 결과
+경로에서는 Test를 재실행할 수 없습니다. Test 결과를 구조, 시드,
+하이퍼파라미터의 변경 또는 재선택에 사용하지 않습니다.
+
+보고서는 7ch와 20ch를 나눠 전체 210명, PD-EEG 110명, Iowa 100명의
+MAE·RMSE·R²·Pearson·Spearman 및 모델 쌍별 오차 차이(첫 모델 − 둘째 모델)를
+기록합니다. Wilcoxon은 0 차이를 제외하고 동률에는 평균 순위를 부여하며,
+관측 절대차를 고정한 양측 정확 부호 순열 확률을 사용합니다.
+Holm 보정은 채널 수와 코호트 집단별로 모든 모델 쌍에 적용합니다.
+Bootstrap은 환자별 두 모델 오차를 한 쌍으로 10,000회 복원 추출하는
+percentile 95% 구간이며 시드는 7입니다. 이 구간은 학습을 반복했을 때의
+변동을 포함하지 않습니다.
+
+### 학습 연산의 구조별 차이
+
+9개 모델은 AdamW, 동일 학습률과 배치, 최대 epoch, patience, validation
+MAE 체크포인트 규칙을 공유합니다. Prediction-level의 두 단일 모달
+head는 기존대로 각 head의 MSE를 평균해 역전파하며, 나머지는 Fusion
+출력의 MSE를 사용합니다. Prediction weighted의 고정 가중치는 validation
+MAE로만 선택합니다. 기존 Ridge·Residual·Clinical-Guided Selection 원본은
+Ridge 적합 및 내부 cross-fitting 등 다른 학습 규칙을 사용하므로 이 공통
+9종 비교 범위에 포함하지 않습니다.
+
+Age/Sex 토크나이저를 유지합니다. 10시드 MLP는 임상 토큰 인터페이스만
+보존하며 재학습하거나 이 비교 모드에서 활성화하지 않습니다.
