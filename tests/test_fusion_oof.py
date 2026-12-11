@@ -55,14 +55,47 @@ class OOFTests(unittest.TestCase):
                 rows = folds[fold][2]
                 return rows, target[rows] + (checkpoint["method"] == "film"), {}
 
+            completed_calls = []
+            interrupted = False
+
+            def interrupt_once(study, fold, checkpoint, device):
+                nonlocal interrupted
+                key = (fold, checkpoint["config"]["channels"], checkpoint["method"])
+                if len(completed_calls) == 2 and not interrupted:
+                    interrupted = True
+                    raise RuntimeError("simulated OOF interruption")
+                completed_calls.append(key)
+                return fake_predict(study, fold, checkpoint, device)
+
             with patch.object(evaluation, "read_table", return_value=subjects), patch.object(
-                evaluation, "evaluate_checkpoint", side_effect=fake_predict
+                evaluation, "evaluate_checkpoint", side_effect=interrupt_once
             ) as predict:
-                evaluation.compare_oof(study, out, out, plan, manifest, "cpu")
-                self.assertEqual(predict.call_count, 20)
+                corrupt = out / "fold5/20ch/film/checkpoint.pt"
+                original = corrupt.read_bytes()
+                corrupt.write_bytes(original + b"tamper")
+                with self.assertRaisesRegex(ValueError, "Checkpoint SHA-256"):
+                    evaluation.compare_oof(study, out, out, plan, manifest, "cpu")
+                self.assertEqual(predict.call_count, 0)
+                corrupt.write_bytes(original)
+                with self.assertRaisesRegex(RuntimeError, "simulated OOF interruption"):
+                    evaluation.compare_oof(study, out, out, plan, manifest, "cpu")
+                self.assertEqual(predict.call_count, 3)
+                self.assertFalse((out / "model_oof_test").exists())
+                self.assertEqual(len(list((out / ".oof_progress").rglob("complete.json"))), 2)
+                with self.assertRaisesRegex(FileExistsError, "use --resume"):
+                    evaluation.compare_oof(study, out, out, plan, manifest, "cpu")
+                with patch.object(stats, "summarize", side_effect=RuntimeError("report failure")):
+                    with self.assertRaisesRegex(RuntimeError, "report failure"):
+                        evaluation.compare_oof(study, out, out, plan, manifest, "cpu", resume=True)
+                self.assertFalse((out / "model_oof_test").exists())
+                self.assertEqual(len(list((out / ".oof_progress").rglob("complete.json"))), 20)
+                evaluation.compare_oof(study, out, out, plan, manifest, "cpu", resume=True)
+                self.assertEqual(len(completed_calls), 20)
+                self.assertEqual(len(set(completed_calls)), 20)
+                self.assertEqual(predict.call_count, 21)
                 with self.assertRaises(FileExistsError):
                     evaluation.compare_oof(study, out, out, plan, manifest, "cpu")
-                self.assertEqual(predict.call_count, 20)
+                self.assertEqual(predict.call_count, 21)
             report = json.loads((out / "model_oof_test/report.json").read_text())
             for channel in ("7ch", "20ch"):
                 group = report["channels"][channel]["all"]

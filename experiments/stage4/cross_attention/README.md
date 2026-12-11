@@ -63,10 +63,12 @@ EEG와 임상 토큰을 폭 H=32로 투영한 결과를 E, C라고 하고, 각 �
 | GMU | g=sigmoid(W[e;c]+b) [B,H]. g·tanh(e)+(1−g)·tanh(c) → 선형 회귀. Gate와 환자 정렬 행 번호는 비공개 결과 폴더의 NPZ에 저장. |
 | FiLM | 임상 c에서 생성한 scale과 shift를 학습 가능한 채널별 계수로 확장해 [B,C채널,H]로 만듦. E+scale·E+shift를 채널 평균한 뒤 선형 회귀. 임상 투영 head를 0으로 초기화하여 시작 시 항등 변환. |
 | LMF | 두 투영의 [B,r,H] 인자를 원소별 곱하고 rank 축 합을 sqrt(r)로 나눔. [B,H]를 회귀 head에 전달. r 기본 4, 허용 1–8. |
-| Prediction mean / weighted | 두 모달리티의 개별 head가 각각 [B]를 출력하고 각각의 MSE로 학습. w·yEEG+(1−w)·yClinical. 단순 평균은 w=0.5, 가중 평균은 validation MAE로 0.05 간격의 고정 w 선택. |
+| Prediction mean / weighted | 두 모달리티의 개별 head가 각각 [B]를 출력하고 각각의 MSE로 학습. w·yEEG+(1−w)·yClinical. 단순 평균은 w=0.5, 가중 평균은 validation MAE로 0.05 간격의 고정 w 선택. 선택된 w를 checkpoint 상태·메타데이터와 validation 로그에 기록하고 Test에서 그대로 사용. |
 
 공통 기본 학습 예산은 AdamW, 학습률 0.001, batch 16, 최대 30 epoch,
-validation MAE patience 5, seed 7입니다. LMF rank와 채널별 파라미터를
+validation MAE patience 5, seed 7입니다. Prediction-level 두 모델의 Loss는
+EEG-only와 Clinical-only head MSE의 산술평균입니다. 나머지 7개 모델은
+Fusion 출력의 MSE를 사용합니다. LMF rank와 채널별 파라미터를
 포함한 실제 trainable count를 출력합니다. 동일 hidden 폭에서 구조 자체의
 복잡도가 다르므로 parameter-matched 보조 비교에서는 LMF rank를 1로,
 Parallel 폭을 24로 먼저 낮추는 등의 설정을 validation 계획에 미리 적습니다.
@@ -126,3 +128,24 @@ Ridge 적합 및 내부 cross-fitting 등 다른 학습 규칙을 사용하므�
 
 Age/Sex 토크나이저를 유지합니다. 10시드 MLP는 임상 토큰 인터페이스만
 보존하며 재학습하거나 이 비교 모드에서 활성화하지 않습니다.
+
+## 코드 무결성 및 중단 복구
+
+실행 전 커밋된 깨끗한 작업 트리가 필요합니다. 두 단계 모두 Git 상태,
+HEAD 및 핵심 소스 SHA-256, 임상 입력·특징 캐시의 SHA-256을 확인합니다.
+OOF 시작 전 모든 checkpoint의 SHA-256을 확인합니다. 비교 프로토콜은
+9개 모델, 7ch 및 20ch, 고정 5-fold, seed 7, 폭 32, LMF rank 4,
+최대 30 epoch와 patience 5로 고정돼 있습니다.
+
+중단된 단계는 같은 파일 경로, 장치 및 결과 디렉터리로 기존 명령을 다시
+실행하고 `--resume`을 붙입니다. Validation은 fold × 채널 × 모델별로
+checkpoint, validation 결과 및 해시 완료 기록을 디렉터리 단위로 원자적으로
+공개합니다. 기존 완료 항목은 계획과 파일 해시가 일치하면 건너뜁니다.
+OOF는 모델·채널·fold별 예측, 행 번호, checkpoint 해시를 비공개
+`.oof_progress/`에 같은 방식으로 저장합니다. 공개 완료 기록이 쓰이기
+전 프로세스가 중단된 작업만 다시 실행될 수 있습니다.
+
+`model_oof_test/`는 전체 fold의 예측과 환자 단위 통계 계산이 모두
+성공한 뒤 한 번에 생성됩니다. 완료된 fold를 보존한 채 보고서 생성만
+재개할 수 있으며, 최종 디렉터리가 존재하면 `--resume`으로도 재평가할
+수 없습니다. 저장된 해시나 실행 설정이 다르면 기존 결과를 덮어쓰지 않습니다.
