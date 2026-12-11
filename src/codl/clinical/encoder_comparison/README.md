@@ -81,3 +81,10 @@ python repeat_seeds.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/repeats"
 
 - 공통 운동점수는 두 판본의 동등성을 가정한 탐색 분석이다. 208명에서 나이·성별·코호트 기준선에 하나의 운동점수 열을 추가한다. train 전체의 평균과 표준편차를 사용한다.
 - repeat_seeds.py는 통합 C0(210명), shared(208명), Iowa(100명)와 PD-EEG(108명)의 matched C0 및 운동 조건, PD C1(108명)을 평가한다. 7부터 97까지 10씩 증가하는 시드를 사용한다. Ridge는 각 fold에서 한 번 적합해 동일한 예측을 재사용한다. MLP는 시드별 MAE를 평균하고 앙상블은 환자별 예측을 먼저 평균한다. delta는 10시드 MAE에서 첫 3시드 MAE를 뺀 값이다.
+
+### 집계 결과
+
+- [모델별 OOF MAE](results/clinical_mae.csv)에는 14개 모델의 기존 실험 결과를 모았다. 빈칸은 미평가 조건이다. 공통 운동점수 실행 명령은 Ridge, FT-Tokenizer, 소형 MLP를 지원하며 다른 모델의 공통 운동점수 결과는 기존 집계 기록에서 가져왔다.
+- [208명 운동점수 비교](results/shared_motor.csv)에서 gain은 기준선 MAE에서 공통 운동점수 MAE를 뺀 값이다. 양수이면 오차가 줄었다. cohort_specific_mae는 코호트별 운동점수 열을 사용한 결과다.
+- [3시드와 10시드 비교](results/seed_comparison.csv)와 [시드별 MAE](results/mae_by_seed.csv)를 함께 볼 수 있다. Ridge의 반복 행은 같은 예측을 재사용한 결과다.
+- [변수 중요도](results/permutation_importance.csv)는 기존 clinical_feature_importance.xlsx에서 가져온 8개 조건의 집계표다. 각 평가 fold에서 변수를 100회 섞었을 때의 MAE 증가량을 나타낸다. 통합 분석에서 임상변수는 코호트 내에서, 코호트 표시는 fold 전체에서 섞었다. 하한과 상한은 환자 단위 층화 부트스트랩 2,000회의 95% 구간이다. 통합208 운동은 코호트별 운동점수를 사용했다.
