@@ -149,3 +149,44 @@ OOF는 모델·채널·fold별 예측, 행 번호, checkpoint 해시를 비공�
 성공한 뒤 한 번에 생성됩니다. 완료된 fold를 보존한 채 보고서 생성만
 재개할 수 있으며, 최종 디렉터리가 존재하면 `--resume`으로도 재평가할
 수 없습니다. 저장된 해시나 실행 설정이 다르면 기존 결과를 덮어쓰지 않습니다.
+
+## Clinical-Anchored 실험
+
+`train.py`와 `evaluate.py`가 새 기본 실험 진입점입니다. LEAD 캐시와
+이전 Clinical MLP 상태는 `/workspace/private/results/unified_fusion_210/`에서
+읽습니다. 이전 9종 비교 파일은 기존 연구의 데이터·통계 함수와 재현 경로에
+필요해 보존합니다. 새 모델 경로에서는 AgeSexTokenizer를 호출하지 않습니다.
+
+프로젝트 루트에서 아래 순서로 실행합니다. 작업 결과는 Git 외부의
+`/workspace/private/results/clinical_anchored_v1/`에 저장합니다.
+
+```sh
+export PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+python experiments/stage4/cross_attention/clinical_crossfit.py
+python experiments/stage4/cross_attention/train.py --smoke
+python experiments/stage4/cross_attention/train.py
+python experiments/stage4/cross_attention/evaluate.py
+```
+
+환자 단위 outer fold 5개를 유지하고 outer Train에 cohort-stratified 4-fold
+cross-fitting을 적용합니다. Inner early stopping은 inner fit을 한 번 더 나눈
+부분집합에서 수행합니다. Held 환자, outer Validation, outer Test는 이
+단계의 적합에 사용하지 않습니다. Outer Validation/Test 표현은 환자 명단,
+스케일러, 추론 결과를 대조한 기존 fold별 체크포인트에서 재현합니다.
+정규화는 outer Train에만 적합합니다.
+
+새 모델은 [B,C,128] EEG 및 [B,10,8] 임상 입력에서 한 개 양방향
+Attention 블록으로 표준화된 잔차를 예측합니다. EEG/임상 토큰별 투영 후
+독립적인 Pre-LN MHA와 FFN, Attention pooling을 적용하고, 두 풀링 결과와
+곱·절대 차이를 잔차 head에 전달합니다. 비교군은 같은 입력과 잔차 목표를
+쓰는 Concat Residual, 독립 EEG-only Ridge, 기존 Clinical-only 앙상블입니다.
+잔차의 평균은 제거하지 않고 점수를 clipping하지 않습니다. 5개 Fusion
+seed에서 validation MAE로 선택한 예측을 평균합니다. Validation에서
+Clinical-only를 이기지 못한 seed의 잔차는 0으로 유지하며 이 결정은
+체크포인트에 기록합니다.
+
+`validation/lock.json`은 소스와 캐시 및 체크포인트 해시를 고정합니다.
+OOF는 완성된 디렉터리 단위로 공개되며 같은 경로를 덮어쓰지 않습니다.
+각 방향의 attention 및 pooling 배열은 fold별로 저장합니다. 배열의 환자
+순서는 Clinical cache와 원본 분할이 정의한 canonical 순서입니다.
+Attention 가중치는 모델 진단용이며 임상적 중요도 해석에 사용하지 않습니다.
