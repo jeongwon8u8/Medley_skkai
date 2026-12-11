@@ -1,5 +1,6 @@
 """Arguments: package.zip PD.tsv Iowa.tsv previous_ridge_oof.csv FT_checkout outdir seed"""
 import sys
+from pooled_features import motor_features
 from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
@@ -21,13 +22,7 @@ for fold,rows in s[s[UID].isin(d.index)].groupby('fold_id'):
     tr,va,te=groups
     assert set(te.index)==set(prior.index[prior.fold==fold])
     assert np.array_equal(te.moca_total,prior.loc[te.index,'moca_total'])
-    x=pd.DataFrame(index=d.index)
-    x['age']=(d.age-tr.age.mean())/tr.age.std(ddof=0)
-    x['sex']=d.sex
-    x['cohort']=(d.cohort=='iowa').astype(float)
-    for c in ('pd_eeg','iowa'):
-        values=tr.loc[tr.cohort==c,'motor']
-        x[c+'_motor']=((d.motor-values.mean())/values.std(ddof=0)).where(d.cohort==c,0.)
+    x = motor_features(d, tr, sys.argv[8:])
     for name in ['team_ft','mlp']:
         r=te[['cohort','moca_total']].copy().assign(model=name,fold=fold,seed=seed)
         for label,cols in [('baseline',['age','sex','cohort']),('with_motor',list(x))]:

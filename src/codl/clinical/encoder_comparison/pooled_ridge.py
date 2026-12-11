@@ -1,11 +1,12 @@
 """Usage: python pooled.py Clinical_Dataset.zip pd.tsv iowa.tsv output_dir"""
 import sys
+from pooled_features import motor_features
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 from run import load_package, add_raw, UID
-pkg,pd_path,ia_path,out=map(Path,sys.argv[1:])
+pkg,pd_path,ia_path,out=map(Path,sys.argv[1:5])
 out.mkdir(exist_ok=True,parents=True)
 d,s=load_package(pkg)
 add_raw(d,pd_path,'pd_eeg')
@@ -15,13 +16,7 @@ assert d.cohort.value_counts().to_dict()=={'pd_eeg':108,'iowa':100}
 results=[]; settings=[]
 for fold,rows in s[s[UID].isin(d.index)].groupby('fold_id'):
     tr,va,te=[d.loc[rows.loc[rows.split==k,UID]] for k in ('train','val','test')]
-    x=pd.DataFrame(index=d.index)
-    x['age']=(d.age-tr.age.mean())/tr.age.std(ddof=0)
-    x['sex']=d.sex
-    x['cohort']=(d.cohort=='iowa').astype(float)
-    for c in ['pd_eeg','iowa']:
-        values=tr.loc[tr.cohort==c,'motor']
-        x[c+'_motor']=((d.motor-values.mean())/values.std(ddof=0)).where(d.cohort==c,0.)
+    x = motor_features(d, tr, sys.argv[5:])
     result=te[['cohort','moca_total']].copy().assign(fold=fold)
     for model,cols in [('baseline',['age','sex','cohort']),('with_motor',list(x.columns))]:
         fits=[Ridge(alpha=a).fit(x.loc[tr.index,cols],tr.moca_total) for a in (.1,1.,10.,100.)]

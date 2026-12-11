@@ -64,3 +64,20 @@ python export_efficiency.py "$RESULTS/efficiency.csv" "$RESULTS/efficiency.xlsx"
 ```
 
 모델 라이브러리 버전은 FOLLOWUP.md를 참고한다. Excel 내보내기는 openpyxl을 사용한다. 지연은 실행 환경에 따라 달라진다.
+
+## 208명 공통 운동점수와 10시드 실험
+
+
+실험 기준 코드는 2fc961a이며 원자료 버전과 FT 체크아웃은 위와 같다. PR #4의 환자별 5-fold를 고정한다. PACKAGE, PD_TSV, IOWA_TSV, FT_CHECKOUT 및 RESULTS는 로컬 경로로 설정한다. 각 실행의 OOF는 저장소 외부에 보관한다.
+
+```bash
+python pooled_ridge.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/shared_ridge" --shared-motor
+for seed in 7 17 27; do
+  python pooled_networks.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/shared_ridge/oof_predictions.csv" "$FT_CHECKOUT" "$RESULTS/shared_net" "$seed" --shared-motor
+done
+python pooled_summary.py "$RESULTS/shared_ridge/oof_predictions.csv" "$RESULTS/shared_net"
+python repeat_seeds.py "$PACKAGE" "$PD_TSV" "$IOWA_TSV" "$RESULTS/repeats"
+```
+
+- 공통 운동점수는 두 판본의 동등성을 가정한 탐색 분석이다. 208명에서 나이·성별·코호트 기준선에 하나의 운동점수 열을 추가한다. train 전체의 평균과 표준편차를 사용한다.
+- repeat_seeds.py는 통합 C0(210명), shared(208명), Iowa(100명)와 PD-EEG(108명)의 matched C0 및 운동 조건, PD C1(108명)을 평가한다. 7부터 97까지 10씩 증가하는 시드를 사용한다. Ridge는 각 fold에서 한 번 적합해 동일한 예측을 재사용한다. MLP는 시드별 MAE를 평균하고 앙상블은 환자별 예측을 먼저 평균한다. delta는 10시드 MAE에서 첫 3시드 MAE를 뺀 값이다.
