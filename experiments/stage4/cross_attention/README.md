@@ -39,3 +39,73 @@ python experiments/stage4/cross_attention/run_fold.py \
 ## 추후 비교 후보
 
 현재 EEG→Clinical, Clinical→EEG는 독립 실행합니다. 추후 동일 환자의 두 방향을 병렬로 계산하고 각각 풀링한 표현을 결합해 하나의 회귀 head로 학습하는 Parallel Bidirectional Fusion을 비교할 수 있습니다.
+
+## 공통 Fusion 비교
+
+현재 두 단방향 모델은 원래 구현을 그대로 사용합니다. 새 모델은
+`src/codl/fusion/multimodal.py`에 있습니다. 공통 입력은
+EEG `[B,C,128]` (C=7 또는 20)과 임상 모듈이 반환하는 `[B,K,D]`입니다.
+Age/Sex는 K=2, D=32이고, 추후 MLP 어댑터는 K=10, D=8을 반환할 수
+있습니다. 후자는 시드별 hidden을 사용하는 표현 수준 결합이며 기존
+시드별 MoCA 스칼라 예측 평균과 다릅니다. 현 CLI는 Age/Sex를 사용합니다.
+향후 fold별 MLP 어댑터와 전처리·cross-fitting을 `make_model()` 및 입력
+준비 단계에 연결하고, 모든 Fusion 연산은 그대로 재사용합니다.
+
+EEG와 임상 토큰을 폭 H=32로 투영한 결과를 E, C라고 하고, 각 토큰 축
+평균을 e, c라고 합니다. 모든 최종 출력은 환자당 MoCA 하나인 [B]입니다.
+
+| 방법 | 수식과 중간 shape |
+|---|---|
+| EEG → Clinical | mean(LN(E + MHA(E,C,C))) [B,H]. Attention [B,4,C채널,K]. |
+| Clinical → EEG | mean(LN(C + MHA(C,E,E))) [B,H]. Attention [B,4,K,C채널]. |
+| Parallel Bidirectional | 위 두 경로를 동일 투영 토큰에서 별개 Attention으로 계산. 각 [B,H]를 연결해 [B,2H]를 공동 선형 회귀에 전달. 두 Attention 행렬을 별도로 반환. |
+| Concat MLP | concat(e,c) [B,2H] → Linear → GELU → Linear. |
+| GMU | g=sigmoid(W[e;c]+b) [B,H]. g·tanh(e)+(1−g)·tanh(c) → 선형 회귀. Gate와 환자 정렬 행 번호는 비공개 결과 폴더의 NPZ에 저장. |
+| FiLM | 임상 c에서 생성한 scale과 shift를 학습 가능한 채널별 계수로 확장해 [B,C채널,H]로 만듦. E+scale·E+shift를 채널 평균한 뒤 선형 회귀. 임상 투영 head를 0으로 초기화하여 시작 시 항등 변환. |
+| LMF | 두 투영의 [B,r,H] 인자를 원소별 곱하고 rank 축 합을 sqrt(r)로 나눔. [B,H]를 회귀 head에 전달. r 기본 4, 허용 1–8. |
+| Prediction mean / weighted | 두 모달리티의 개별 head가 각각 [B]를 출력하고 각각의 MSE로 학습. w·yEEG+(1−w)·yClinical. 단순 평균은 w=0.5, 가중 평균은 validation MAE로 0.05 간격의 고정 w 선택. |
+
+공통 기본 학습 예산은 AdamW, 학습률 0.001, batch 16, 최대 30 epoch,
+validation MAE patience 5, seed 7입니다. LMF rank와 채널별 파라미터를
+포함한 실제 trainable count를 출력합니다. 동일 hidden 폭에서 구조 자체의
+복잡도가 다르므로 parameter-matched 보조 비교에서는 LMF rank를 1로,
+Parallel 폭을 24로 먼저 낮추는 등의 설정을 validation 계획에 미리 적습니다.
+
+### 실제 데이터 준비 후 실행 순서
+
+앞 절의 데이터 검증과 실제 train-batch Smoke Test를 먼저 통과해야 합니다.
+저장소 루트에서 다음 두 단계로 실행합니다.
+
+```sh
+export PYTHONPATH=src
+python experiments/stage4/cross_attention/run_fusions.py validate \
+  --clinical /workspace/private/verified_c0 \
+  --cache7 /workspace/private/verified_c0/frozen/lead_leapd_7/features_all.npz \
+  --cache20 /workspace/private/verified_c0/frozen/lead_common_20/features_all.npz \
+  --out /workspace/private/fusion-cv-seed7
+```
+
+후보와 예산은 plan.json에 저장됩니다. 각 후보의 validation 로그와
+checkpoint.pt는 같은 디렉터리 형식을 쓰고, selection.json에 각 외부
+fold의 validation MAE 최저 후보 하나를 확정합니다. 동률이면 사전 선언
+순서상 앞선 후보를 선택합니다. 위 명령에서 `validate`만 `test`로
+바꾸고 동일한 입력·출력 경로를 사용하면 선정된 후보만 outer test에
+보고됩니다. 데이터 해시와 Git 커밋이 일치해야 하며, 기존 outer_test
+디렉터리가 있으면 같은 경로에서 재평가하지 않습니다. 평가 단위는 환자이고,
+MAE·RMSE·R²·Pearson·Spearman을 보고합니다. 상관계수를 정의할 수 없으면
+null입니다. Outer test는 fold마다 validation으로 선택하는 절차의
+일반화 추정입니다.
+
+선택적으로 `--methods`에 9개 신경망 후보와
+`residual_eeg_first residual_clinical_first clinical_guided static_selection`을
+명시하면, `b8aa8b7`의 `paired.py`를 Git 객체에서 읽어 변경 없이
+210명 Age/Sex 및 동일 배정으로 비교합니다. 이 선택에는 scikit-learn이
+필요합니다. 레거시 결과의 학습 규칙은 원본을 유지하며, checkpoint.pt는
+해당 구현을 재실행하는 설정과 고정 참조를 담습니다. 원본 208명 운동점수
+실험의 성능과 직접 비교하는 설정은 아닙니다.
+
+기본은 9개 설정 × 2개 채널 구성 × 5 folds = 시드당 validation 후보
+90개입니다. 레거시 4종도 포함하면 130개 후보 결과가 기록됩니다.
+원본 레거시 호출은 채널·fold당 한 번에 네 결과를 생성하므로 레거시 호출은
+10번입니다. test 보고는 전체 후보에 대해 반복하지 않고 fold당 하나,
+5개입니다.
