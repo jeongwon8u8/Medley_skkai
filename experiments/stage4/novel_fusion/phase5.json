@@ -1,0 +1,15 @@
+{
+  "reference": 7,
+  "rank": 8,
+  "main_grid": [1000, 3162.2776601683795, 10000],
+  "interaction_grid": [30, 300, 3000],
+  "relative": [0.3333333333333333, 1, 3],
+  "ratios": {"weak":0.25,"moderate":1,"strong":4},
+  "profiles": [[1,1,1],[0.3333333333333333,1,3],[1,3,0.3333333333333333],[3,0.3333333333333333,1]],
+  "family": ["ridge","fixed","fixed_group","dual","moderate","group","moderate_group"],
+  "min_gain":0.02,
+  "wins":3,
+  "simplicity_margin":0.01,
+  "bootstrap":10000,
+  "bootstrap_seed":7
+}
