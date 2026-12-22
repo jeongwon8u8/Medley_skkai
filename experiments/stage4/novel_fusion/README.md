@@ -33,19 +33,19 @@ python "$R/pilot.py" "${A[@]}" --out "$P/novel_pilot_7_v2" --workers 2
 
 첫 fold의 seed 7에서 30개 조건과 4개 표현의 probe를 완료하고 결과 형태를 검사한 뒤 나머지 14개를 병렬 처리한다. 첫 셀의 테스트 성능은 실행 여부나 후보 선택에 사용하지 않는다. 전체 실행 없이 첫 셀만 점검하려면 별도 출력 폴더에 `--smoke-only`를 쓴다. `baselines.json`은 원래 비교군의 재검증용이다. `probe_summary.csv`는 fold×seed 지표의 산술평균이며 반복 관측을 독립 표본으로 해석하지 않는다. `diagnostics.csv`는 seed별 수정 절댓값이 10⁻⁶점보다 큰 비율, 수정 절댓값 평균, fallback 수, head 적합 시간 합계와 여러 모델이 공유하는 변환 시간을 구분한다. EEG 단독 모델의 차이는 단순히 임상 예측을 뺀 값이다. 복원 모델의 적합 시간 0은 이번에 새로 학습하지 않았다는 뜻이다. 부트스트랩은 앙상블 환자 예측을 대상으로 한다. `complete.json`은 전체 집계가 성공한 경우에만 생성된다.
 
-베이스 feat/fusion-cross-attention @ 141db198287cef8fe94921edf91896ac4ea9f424. 기존 경로와 결과를 읽기만 한다. **실제 환자 데이터 실행 전**이다. 아래 수치는 기존 docs/results/2026-12-12/ablation_0{1,2,3,4,5}* 및 fusion_5_vs_10seed.md의 보고값이다. 3-seed 신규 결과와 합산하지 않는다.
+베이스 feat/fusion-cross-attention @ 141db198287cef8fe94921edf91896ac4ea9f424. 기존 경로와 결과를 읽기만 한다. **CPU 7ch 초기 실험 15개 셀을 완료했다.** 아래 수치는 기존 docs/results/2026-12-12/ablation_0{1,2,3,4,5}* 및 fusion_5_vs_10seed.md의 보고값이다. 3-seed 신규 결과와 합산하지 않는다.
 
-**로컬 검증** · Python 3.13, CPU PyTorch 2.11에서 신규 테스트 9개 통과. 컴파일 및 모듈 로딩 확인. 실제 입력 감사는 unified_fusion_210/lead_features/manifest.json 부재로 중단됐다. 환자 정렬·교차적합의 실데이터 검증, 모델 적합, 결과 파일 생성까지의 통합 실행은 미완료다. 인공 환자 자료는 생성하지 않았다.
+**로컬 검증** · Python 3.13, CPU PyTorch 2.11에서 신규 테스트 9개 통과. 컴파일 및 모듈 로딩 확인. 이후 Pod에서 Python 3.11.10과 PyTorch 2.4.1 CPU로 테스트 9개, 임상 체크포인트 250개 대조, 30조건의 fit 및 OOF 집계를 완료했다. 인공 환자 자료는 생성하지 않았다.
 
 |모델|기존 7ch MAE|신규 파일의 이름|신규 결과|
 |---|---:|---|---|
-|임상 MLP 10-seed|2.4043|clinical|미실행|
-|EEG 단독 Ridge|2.5409 (사용자 제공)|eeg_ridge|미실행|
-|Concat Residual 10-seed|2.3382|concat_residual|미실행|
-|EEG 잔차 Ridge|2.3327|original_ridge|미실행|
-|PCA 및 채널 평균|—|pca_128/64/32, mean_pool|미실행|
-|임상 성분 제거 및 재입력|—|linear/ridge/mlp + _ridge 또는 _plus_clinical|미실행|
-|동일 폭 MLP의 목적함수 비교|—|original/linear/ridge/mlp + _mse/_mae/_huber/_gain|미실행|
+|임상 MLP 10-seed|2.4043|clinical|3-seed 평가 완료|
+|EEG 단독 Ridge|2.5409 (사용자 제공)|eeg_ridge|3-seed 평가 완료|
+|Concat Residual 10-seed|2.3382|concat_residual|3-seed 평가 완료|
+|EEG 잔차 Ridge|2.3327|original_ridge|3-seed 평가 완료|
+|PCA 및 채널 평균|—|pca_128/64/32, mean_pool|3-seed 평가 완료|
+|임상 성분 제거 및 재입력|—|linear/ridge/mlp + _ridge 또는 _plus_clinical|3-seed 평가 완료|
+|동일 폭 MLP의 목적함수 비교|—|original/linear/ridge/mlp + _mse/_mae/_huber/_gain|3-seed 평가 완료|
 
 ## 변경 파일과 사전 감사
 
@@ -61,7 +61,7 @@ Python 3.10 이상, 기존 연구 환경의 NumPy, SciPy, scikit-learn, PyTorch 
 - P/unified_fusion_210/lead_features/manifest.json과 lead_leapd_7, lead_common_20 각각의 features_all.npz. 기존 load_study가 두 파일을 함께 검증하므로 7ch 학습에도 두 캐시가 필요하다.
 - P/unified_fusion_210/clinical_mlp/fold{1..5}/의 summary.json, membership.npz, hidden.npz. summary의 files에 두 npz 해시가 필요하다.
 - P/clinical_anchored_v1/clinical_fold{1..5}/의 tokens.npz 및 manifest.json.
-- 원본 임상 패키지에는 clinical/clinical_features.csv, labels/targets.csv, splits/fold_assignments.csv가 있어야 한다. 추가 --motor CSV는 기존 임상 모델과 같은 운동 점수 원자료에서 subject_uid,motor 열로 제공한다. 210명당 1행, 결측은 NaN. 기존 패키지의 age/sex만으로 운동 점수를 추정하지 않는다. 신규 변환용 결측은 train 평균으로 채우고 probe는 관측값만 사용한다. 기존 임상 anchor 자체는 변경하지 않는다.
+- 원본 임상 패키지에는 clinical/clinical_features.csv, labels/targets.csv, splits/fold_assignments.csv가 있어야 한다. 추가 --motor CSV는 기존 임상 모델과 같은 운동 점수 원자료에서 subject_uid,motor 열로 제공한다. 210명당 1행, 결측은 NaN. 기존 패키지의 age/sex만으로 운동 점수를 추정하지 않는다. 신규 변환용 결측은 코호트별 train 평균으로 채우고 probe는 관측값만 사용한다. 기존 임상 anchor 자체는 변경하지 않는다.
 
 ```bash
 export PYTHONPATH=src
@@ -102,4 +102,4 @@ done
 - manifest.json에 코드·입력 해시와 버전을 저장한다. fold별 seed별 fits.json, predictions_private.csv에는 검증·테스트 예측, 원점수 정답, 임상 기준값, 보정량을 남긴다. EEG 단독의 보정 열은 임상값 대비 산술 차이다. folds.csv와 seeds.csv는 개별 지표, ensemble_private.csv는 환자별 seed 평균, summary.json은 앙상블·seed 평균과 모집단 SD 및 2×2 차이, paired.csv는 네 기준 대비 MAE 차이와 CI다. dimension은 EEG 또는 연결 입력 폭이며 Concat은 EEG 원래 폭을 기록한다. parameters는 새로 적합하는 계수와 절편 합계로 동결된 임상·LEAD를 제외한다.
 - probes.json은 fold별 probe, issues.json은 불가능 조건·경고·실패 내역이다. 일부 fold가 빠지면 해당 고정 모델의 전체 OOF 지표를 내지 않는다. 확장 단계의 선택 모델 중 일부 fold에서만 선택된 이름도 incomplete에 표시될 수 있다. 검증 실패 시 문제를 확인한 후 새 폴더에서 다시 실행한다.
 - 210명 고정 OOF 예측의 환자 단위 paired bootstrap 10,000회 percentile 95% CI를 사용한다. Δ=모델−비교군이라 음수가 개선이다. 재학습 분산이나 다중 탐색 보정은 포함하지 않는다. 학습이나 후보 선정에 test 지표를 사용하지 않는다.
-- 다음 판단은 ① PCA 손실 대 채널 평균 손실 ② probe 감소와 MoCA 개선의 동시 발생 ③ gain의 fallback 비율과 환자별 초과 보정 ④ C−B−A+baseline 상호작용 순으로 한다. 압축 손실이 크면 전극별 계수 규제, probe만 낮아지면 부분 제거 U=Z−ρg(c), gain이 과도하게 보류하면 비용과 격자를 validation에서만 재검토한다. 현재는 어느 후보가 더 우수한지 판정할 수 없다.
+- 다음 판단은 ① PCA 손실 대 채널 평균 손실 ② probe 감소와 MoCA 개선의 동시 발생 ③ gain의 fallback 비율과 환자별 초과 보정 ④ C−B−A+baseline 상호작용 순으로 한다. 압축 손실이 크면 전극별 계수 규제, probe만 낮아지면 부분 제거 U=Z−ρg(c), gain이 과도하게 보류하면 비용과 격자를 validation에서만 재검토한다. 실행 후 기준 Ridge 대비 개선은 확정되지 않았다.
