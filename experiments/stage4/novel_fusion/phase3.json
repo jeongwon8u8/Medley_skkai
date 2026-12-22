@@ -1,0 +1,13 @@
+{
+  "ranks": [4,8,16],
+  "main": [1000,3162.2776601683795,10000],
+  "interaction": [30,300,3000],
+  "kernel_alpha": [0.1,1,3.53,11.16,100],
+  "secondary_mass": 0.2,
+  "seed_checkpoints": [7,17,27],
+  "interval_levels": [0.8,0.9,0.95],
+  "primary": ["original_ridge","dual8","k_ei","adaptive_joint","x_sir","montage_equal","bayes"],
+  "bootstrap":10000,
+  "bootstrap_seed":7,
+  "factorial": {"baseline":"unused"}
+}
