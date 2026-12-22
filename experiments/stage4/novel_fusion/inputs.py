@@ -95,11 +95,17 @@ def prepare(args):
                 "Outer split overlap or missing patients")
         h, base = check_tokens(args.private, fold, uid, split, groups, hashes)
         scale = max(float((y[train] - base[train]).std()), 1e-6)
-        # Train mean imputation only for the new covariate branch, never the cached MLP.
-        mean = np.nanmean(c[train, 2])
-        require(np.isfinite(mean), "Missing all training motor scores")
-        filled = np.where(np.isnan(c), mean, c)
+        # Match the original clinical.preprocess motor units and train-only imputation.
+        # The anchor retains its original fourth (missingness) indicator.
+        filled = c.copy()
+        filled[:, 0] = standardize(c[:, :1], train)[:, 0]
+        for cohort in ("pd_eeg", "iowa"):
+            idx = groups == cohort
+            observed = c[train[idx[train]], 2]
+            observed = observed[np.isfinite(observed)]
+            require(len(observed) > 0, "No observed training motor scores in cohort")
+            filled[idx, 2] = np.nan_to_num((c[idx, 2] - observed.mean()) / (observed.std() or 1.))
         data[fold] = dict(split=split, eeg=standardize(eeg[args.channels], train),
                           h=standardize(h, train), base=base, scale=scale,
-                          c=standardize(filled, train))
+                          c=filled)
     return uid, groups, y, c, data, hashes

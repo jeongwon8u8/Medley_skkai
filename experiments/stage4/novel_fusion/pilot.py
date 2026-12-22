@@ -134,11 +134,16 @@ def main():
     save(args.out/"baselines.json",baseline)
     print("Verified clinical and 5-seed concat OOF, Ridge and fixed splits",flush=True)
     tasks = [(args,cfg,study,k,s) for k in sorted(folds) for s in cfg["pilot"]]
+    tic = perf_counter()
     completed = [one(tasks[0])]
+    print("Smoke seconds:", perf_counter()-tic, flush=True)
     if args.smoke_only:
         return
-    with ProcessPoolExecutor(args.workers) as pool:
-        completed.extend(pool.map(one,tasks[1:]))
+    if args.workers == 1:
+        completed.extend(map(one,tasks[1:]))
+    else:
+        with ProcessPoolExecutor(args.workers) as pool:
+            completed.extend(pool.map(one,tasks[1:]))
     records,issues,checks = [sum(items,[]) for items in zip(*completed)]
     save(args.out/"issues.json",issues)
     save(args.out/"probes.json",checks)

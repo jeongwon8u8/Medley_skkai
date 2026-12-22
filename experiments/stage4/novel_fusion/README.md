@@ -1,5 +1,27 @@
 # MoCA Fusion 초기 실험 · 실행 및 분석 보고서
 
+### CPU Only 실행 기록
+
+기존 서버 코드가 있는 신뢰된 환경에서만 실행한다. 기존 Pod의 제한은 0.5 vCPU와 512,000,000 bytes다. 아래처럼 torch, BLAS, OpenMP와 worker를 모두 1로 제한했다. 기존 임상 모듈의 with_motor가 원래 지정한 두 원천의 버전과 SHA-256을 검사하고 age/sex/MoCA를 대조한다. MoCA는 행 검증에만 사용한다. 임상 MLP는 age z-score, 이진 sex, 훈련 코호트 안에서 표준화한 운동 점수, 결측 표시를 입력으로 사용했다. 운동 점수 결측 2명은 훈련 코호트 평균으로 대치한다. 신규 임상 성분 제거 및 재입력은 앞의 세 열만 쓴다. 초기 로컬 코드의 통합 평균 처리와 달리 이 처리를 전체 실험 전 일괄 적용했다. 기존 임상 예측·LEAD에는 변경이 없다.
+
+비공개 새 작업 디렉터리에서 원래 임상 코드와 250개 checkpoint를 검증한다. 아래 경로의 code는 이 Git 저장소이며 deps에는 기존 실험의 scipy, scikit-learn, numpy, joblib, cloudpickle, threadpoolctl 버전을 격리 설치했다. 임상 검증에는 원래 임상 커밋을 보유한 /workspace/Medley_skkai가 필요하다. Python 최적화(-O)는 끈다.
+
+```bash
+umask 077
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=''
+export PYTHONPATH="$PWD/deps:$PWD/code/src:/workspace/private/results/clinical_anchored_v1/test_deps"
+R=code/experiments/stage4/novel_fusion
+python -m pytest -q -p no:cacheprovider code/tests/test_novel_fusion.py
+python "$R/verify_clinical.py"
+A=(--private /workspace/private/results --clinical /workspace/private/raw/Clinical_Dataset.zip --motor motor.csv --workers 1)
+python "$R/pilot.py" "${A[@]}" --out smoke01 --smoke-only
+# smoke01 성공 확인 후
+python "$R/pilot.py" "${A[@]}" --out trial01
+python "$R/compare_pilot.py" trial01
+```
+
+comparison.csv에는 집계값만 기록한다. validation_shortlist.json은 후속 연구를 위한 validation MAE 기준 탐색 목록이며 독립 외부 검증을 의미하지 않는다. 학습에 쓴 환자가 다른 fold에서는 평가에 포함되므로 이 목록으로 기존 test 예측을 다시 선택하면 안 된다. 아래 일반 실행 예시는 새로운 디렉터리에서만 사용한다.
+
 ### 기존 결과를 보존하는 RunPod 전용 실행 경로
 
 `pilot.py`는 기존 `run.py`의 적합 함수를 사용한다. 연구 서버에서는 기본 비교군의 불필요한 재학습을 막기 위해 아래 경로를 우선한다. 기존 임상 캐시와 Ridge 계수, Concat 체크포인트가 모두 필요하다. 체크포인트로 계산한 기존 5-seed Concat과 임상·EEG Ridge·잔차 Ridge 예측을 원래 OOF와 비교한 후 신규 3-seed 분석에는 7/17/27만 사용한다. 실제 자료에서 일치하지 않으면 재학습으로 대체하지 않고 종료한다.
