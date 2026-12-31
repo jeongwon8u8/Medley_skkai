@@ -1,0 +1,18 @@
+{
+  "version": "main_pd_210_v3_raw",
+  "channels": 20,
+  "experiment": "E07_E08_E10_E12",
+  "folds": 5,
+  "seed": 7,
+  "shuffle": 20,
+  "alpha": "10**arange(-1,5.1,.5)",
+  "device": "cpu",
+  "max_hourly_usd": 0.12,
+  "storage_GB": 20,
+  "budget_usd": 10,
+  "hold_usd": 2,
+  "warn_usd": 3,
+  "backup_interval_min": 20,
+  "private_destination": "approved dataset",
+  "public": "aggregate only"
+}
