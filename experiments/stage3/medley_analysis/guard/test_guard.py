@@ -44,6 +44,8 @@ def test_budget():
 class Fake(Vast):
     credit=10
     exists=True
+    def machines(self):
+        return {x["id"]:x for x in self.api("instances/")["instances"]}
     def api(self,path,method="GET"):
         if method=="DELETE":
             assert path=="instances/42/"

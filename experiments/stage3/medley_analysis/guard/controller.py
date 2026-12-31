@@ -26,7 +26,11 @@ class Vast:
             return json.load(r)
 
     def machines(self):
-        return {int(x["id"]): x for x in self.api("instances/")["instances"]}
+        result = subprocess.run([os.environ.get("VAST_CLI","vastai"),"show","instances","--raw"],
+                                check=True,capture_output=True,timeout=40)
+        rows=json.loads(result.stdout)
+        require(isinstance(rows,list),"invalid account state")
+        return {int(x["id"]): x for x in rows}
 
     def poll(self, remaining_hours, backup_hours, transfer, ledger):
         user = self.api("users/current")
