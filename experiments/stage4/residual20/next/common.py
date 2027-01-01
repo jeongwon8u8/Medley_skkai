@@ -4,7 +4,11 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np,pandas as pd
 from types import SimpleNamespace
-from focus import features,cache,P,groups,ids,y,folds,archive,rows,std
+from study import load,S,cache,P,groups,ids,y,folds,archive,rows,std
+def features(ch):
+    x,u,yy,_=load(ch)
+    assert u==ids and np.array_equal(y,yy)
+    return x,S if ch==20 else S[:,[14,17,18,19,16,13,5]]
 from scipy.special import expit
 import torch as T
 import torch.nn.functional as F
