@@ -1,0 +1,5 @@
+group,model,n,hard,auc,balanced
+all,all,210,35,0.5986939,0.5485714
+all,static,210,35,0.5792653,0.5285714
+mostly_down,all,84,31,0.7814973,0.7294583
+mostly_down,static,84,31,0.7431528,0.6622033
