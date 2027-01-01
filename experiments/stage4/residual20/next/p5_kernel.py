@@ -10,7 +10,7 @@ def scale(e,u=1.3,d=1.):return np.where(e>0,u*e,d*e)
 def solve(K,r,alpha=3,w=None):
     n=len(r);A=K[:n,:n]+np.diag(alpha/np.maximum(w,1e-5)) if w is not None else K[:n,:n]+np.eye(n)*alpha
     b=np.linalg.solve(A,r)
-    return K@b
+    return K[:,:n]@b
 def robust(K,r,mode,alpha=3):
     n=len(r);p=solve(K,r,alpha)
     for _ in range(30):
