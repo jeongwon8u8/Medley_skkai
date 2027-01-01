@@ -1,24 +1,14 @@
-"""Phase 5 provenance audit and aligned inner controls. No new outer ranking."""
+"""Dataset v3 only. Aligned Fixed Main controls without outer outcomes."""
 from study import *
 from dscore import metrics
-import tarfile,pandas as pd
+import pandas as pd
 from scipy.special import expit
 sys.path.insert(0,str(Path(__file__).resolve().parents[3]/'src'))
 from codl.fusion.montage import design,Residual
 raw={r['subject_uid']:r for r in rows(archive.read('reproduction/kit/clinical_raw_210.csv'))}
 C=np.array([[float(raw[k][s] or 'nan') for s in ['age','sex','motor']] for k in ids])
-old=tarfile.open(P/'phase5_locked_fusion_1222.tar.gz')
-saved=rows(old.extractfile('full/private.csv').read())
 cfg=json.loads(Path('../novel_fusion/phase5.json').read_text())
 alphas=np.logspace(-1,5,13)
-def source(ch,ver):
-    lead=zipfile.ZipFile(P/'LEAD_features_comparison_private.zip')
-    name='lead_leapd_7' if ch==7 else 'lead_common_20'
-    key=f'fast_features/v{ver}/{name}/features_all.npz'
-    blob=lead.read(key)
-    assert hashlib.sha256(blob).hexdigest()==json.loads(lead.read('FEATURE_MANIFEST.json'))['files'][key]['sha256']
-    ar=np.load(io.BytesIO(blob))
-    return ar['features'].astype(float)[[list(ar['uids']).index(k) for k in ids]]
 def prepare(x,a,b,r,v):
     n=len(a);ab=np.r_[a,b]
     e=std(x[ab],n)
@@ -48,31 +38,11 @@ if __name__=='__main__':
         out={}
         anchor=data['B'][i-1,ix]
         for ch in [7,20]:
-            x=source(ch,3)
-            assert np.array_equal(x,load(ch)[0])
-            historical=np.load(io.BytesIO(old.extractfile(f'full/fusion_{ch}_{i}.npz').read()))
-            for ver in [1,3]:
-                xx=source(ch,ver)
-                f=prepare(xx,a,np.r_[b,h],y[a]-anchor[a],y[b]-anchor[b])
-                pack=[(*f[:4],f[4][:len(b)],f[-1])]
-                # Fit and select on train/validation only. Apply selected parameters separately.
-                val=prepare(xx,a,b,y[a]-anchor[a],y[b]-anchor[b])
-                preds,(k,j,l)=solve([val])
-                basis_delta=np.max(abs(abs(f[-1]['basis'])-abs(historical['basis'])))
-                for name,q in preds.items():
-                    entry=dict(dev=i,ch=ch,version=ver,model=name,val_mae=abs(val[2]-q).mean(),basis_abs_diff=basis_delta)
-                    if ver==1:
-                        m=Residual(f[0],f[1],alphas[k])
-                        if name=='originalRidge':p=f[4][-42:,k]
-                        else:
-                            p=m.fit(f[3],alphas[k],cfg['interaction_grid'][j],mode='fixed',
-                               profile=None if name=='fixed' else cfg['profiles'][l]).prediction[-42:]
-                        label={'fixedGroup':'fixed_group','originalRidge':'ridge'}.get(name,name)
-                        byid={row['uid']:row for row in saved if row['ch']==str(ch) and row['model']==label}
-                        prior=np.array([float(byid[ids[t]]['prediction']) for t in h])
-                        entry.update(saved_oof=abs(y[h]-prior).mean(),replay_oof=abs(y[h]-anchor[h]-p).mean(),
-                            max_error=max(abs(prior-anchor[h]-p)),anchor_diff=max(abs(anchor[t]-float(byid[ids[t]]['base'])) for t in h))
-                    audit.append(entry)
+            x=load(ch)[0]
+            val=prepare(x,a,b,y[a]-anchor[a],y[b]-anchor[b])
+            predictions,_=solve([val])
+            for name,q in predictions.items():
+                audit.append(dict(dev=i,ch=ch,version=3,model=name,val_mae=abs(val[2]-q).mean()))
             inner=[cache('inner01',i,j) for j in range(4)]
             batch=[prepare(x,w['a'],w['idx'],w['r'],w['v']) for w in inner]
             preds,choice=solve(batch)
@@ -85,10 +55,14 @@ if __name__=='__main__':
                     sel=np.ones(len(idx),bool) if cohort=='all' else groups[idx]==cohort
                     results.append(dict(ch=ch,dev=i,model=name,cohort=cohort,**metrics(target[sel],q[sel],expit(q[sel]))))
         file=private/f'P20_{i}.npz'
-        np.savez_compressed(file,**out)
+        if file.exists():
+            with np.load(file) as prior:
+                assert all(np.allclose(out[k],prior[k]) for k in out)
+        else:
+            np.savez_compressed(file,**out)
     df=pd.DataFrame(audit)
-    df.to_csv('phase5_replay.csv',index=False,float_format='%.9g')
-    print(df.groupby(['version','ch','model']).agg(dict(val_mae='mean',saved_oof='mean',replay_oof='mean',max_error='max',anchor_diff='max',basis_abs_diff='max')).round(7).to_string())
+    df.to_csv('phase5_v3_validation.csv',index=False,float_format='%.9g')
+    print(df.groupby(['ch','model']).val_mae.mean())
     df=pd.DataFrame(results)
     df.to_csv('phase5_inner.csv',index=False,float_format='%.8g')
     print(df[df.cohort=='all'].groupby(['ch','model'])[['mae','direction','objective']].mean())
