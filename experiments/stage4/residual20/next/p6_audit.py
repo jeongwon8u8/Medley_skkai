@@ -55,7 +55,7 @@ def anchors_audit():
                 rows.append(dict(dev=i,fold=j,fit=key,cache_delta=m['delta'],start=h[0].mean(),end=h[-1].mean(),
                     last10_drop=(h[-11]-h[-1]).mean(),best_epoch=h.argmin(0).mean()+1,endpoint_best=(h.argmin(0)==79).mean()))
     df=pd.DataFrame(rows);df.to_csv('phase6_anchor.csv',index=False,float_format='%.8g')
-    print(df.groupby(df.fit.str[:5]).mean().round(4).to_string())
+    print(df.groupby(df.fit.str[:5]).mean(numeric_only=True).round(4).to_string())
 if __name__=='__main__':
     anchors_audit()
-    audit(['P6O','P6R','P6S','P6M','P6Seven']+(['P6Align'] if len(sys.argv)==2 else []))
+    audit(['P6O','P6R','P6Seed','P6S','P6M','P6Seven']+(['P6Align'] if len(sys.argv)==2 else []))
