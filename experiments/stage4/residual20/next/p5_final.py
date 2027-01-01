@@ -32,7 +32,9 @@ def final(f,path,ch):
             features[:,5]=mean;features[:,7]=abs(mean-features[:,6]);features[:,8]=mean*features[:,6]
             features[:,9]=(small>0).mean(1);features[:,-1]=small.std(1)
             out[name+str(count)]=calibrated_gate(std(features,n).clip(-5,5),r,small,k,*pars)[0]
-        assert np.allclose(q,out[name+'10'])
+        delta=float(abs(q-out[name+'10']).max())
+        meta[name]['prefix_delta']=delta
+        assert delta<1e-5,delta
         if ch!=20:continue
         u=scale(e[n:].T,up,dn)
         for key,g in [('fixed30',.30),('fixed45',.45),('fixedTrain',np.clip((abs(scale(e[:n],up,dn).mean(1)-r)>abs(k[:n]-r)).mean()+b,0,1))]:
@@ -46,6 +48,10 @@ def final(f,path,ch):
             out[name+'_'+key]=calibrated_gate(z,r,e,k,*pars,cols=cols)[0]
     return out,meta
 if __name__=='__main__':
+    # Keep first scoring run intact. Only recompute metrics and predictions from stored base actions.
+    import p4_run
+    p4_run.private=private/'P5_verified'
+    p4_run.private.mkdir(exist_ok=True)
     for ch in (20,7):
         conn=get_conn(ch)
         run('P5F'+str(ch),lambda f,p:final(f,p,ch),['p5_final.py','p5_seven.py','p5_refine.py'],ch)
