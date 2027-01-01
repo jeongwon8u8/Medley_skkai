@@ -1,0 +1,27 @@
+{
+  "ch": 20,
+  "primary": "Expert",
+  "settings": [
+    {
+      "weightLog": 6,
+      "quantile": 6
+    },
+    {
+      "weightLog": 3,
+      "quantile": 3
+    },
+    {
+      "weightLog": 2,
+      "quantile": 6
+    },
+    {
+      "weightLog": 0,
+      "quantile": 0
+    },
+    {
+      "weightLog": 2,
+      "quantile": 2
+    }
+  ],
+  "config_hash": "346706d691504307441539d2c3b1d1c7ab0f76bb64f71593fbcef18acaae2c92"
+}
