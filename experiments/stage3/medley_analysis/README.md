@@ -45,4 +45,6 @@ python features.py verified.npz private_output
 
 features.py는 원본 ZIP 로더가 아니다. 승인된 환경에서 정렬·이력 검증한 NPZ가 필요하다. uid, cohort, y는 210행, lead는 210×20×128, spectral은 210×특징, role은 5×210(0 train, 1 val, 2 test), clinical은 5×210×4(연령·성별·운동·결측, 기존 fold별 전처리), anchor는 5×210, hidden은 5×210×폭이다. 앵커 SHAP 선택 입력 w0~w2는 fold×seed×입력×출력, d0~d2는 fold×seed×출력인 ReLU 2은닉층 가중치다. 예측 일치를 확인한 경우만 사용한다. 비공개 결과 폴더를 Git에 넣지 않는다.
 
-공식 내부 분할·교차적합 앵커·은닉값 및 20ch LEAD 결합본을 적재하지 못해 E01·E05·E07·E08·E10·E12 실제 적합은 미실행이다. 합성 smoke는 가중치 없는 경로만 검사한다. E05의 변수별 앵커 재학습, E08 LEAPD 목록 대조, E12 반복 셔플은 추가 구현이 필요하다. E11은 보류했다.
+## 후속 실행
+
+[복원 검증과 20채널 추가 분석 결과](results/track/RECOVERY.md)에서 임상 체크포인트 및 LEAD 결합, matched Ridge, 신경생리 probe, 채널 제거, 추가 표현 비교 결과를 확인할 수 있다. 기존 features.py는 초기 설계용이며 실제 실행에는 guard의 스크립트를 사용했다.
