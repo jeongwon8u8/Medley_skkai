@@ -34,7 +34,7 @@ def setup():
         (dst/'ready').touch()
     assert sha(dst/'lead.pth')==json.loads(zipfile.ZipFile(P/'LEAD_features_comparison_private.zip').read('FEATURE_MANIFEST.json'))['checkpoint_sha256']
     sys.path.insert(0,str(dst))
-    for mod,name,fn in [('layers.Augmentation','get_augmentation',lambda _:T.nn.Identity()),('data_provider.uea','bandpass_filter_func',disabled),('utils.tools','get_eeg_coords_from_montage',montage)]:
+    for mod,name,fn in [('layers.Augmentation','get_augmentation',lambda *_:T.nn.Identity()),('data_provider.uea','bandpass_filter_func',disabled),('utils.tools','get_eeg_coords_from_montage',montage)]:
         sys.modules[mod]=types.ModuleType(mod);setattr(sys.modules[mod],name,fn)
     from models.LEAD import Model
     net=Model(SimpleNamespace(task_name='pretrain',output_attention=False,patch_len=50,stride=50,enc_in=20,d_model=128,n_heads=8,d_ff=256,
