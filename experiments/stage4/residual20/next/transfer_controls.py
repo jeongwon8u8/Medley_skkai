@@ -40,6 +40,7 @@ def motor_free(a,b,path):
         out[te]=forward(x[n:]).detach().numpy().mean(0)+y[tr].mean()
     return out
 def original(f,path,i):
+    f.pc0=f.pc
     row=pd.read_csv('../focus_lock.csv').query('ch==20 and dev==@i').iloc[0]
     c=json.loads(row.config);j=json.loads(row.joint);ep=j.pop('epoch')
     assert not c['confidence'] and not j['skip'] and not j['mini']
