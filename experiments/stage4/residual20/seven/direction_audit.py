@@ -5,7 +5,7 @@ def audit(tag):
     rows=[];paired=[];settings=[]
     rng=np.random.default_rng(2121)
     for i in range(1,6):
-        run,r,g,preds=load(tag,i,True)
+        run,r,g,preds=load(tag,i,tag=='D07')
         for name,c in (run['profiles'].items() if isinstance(run['profiles'],dict) else enumerate(run['profiles'])):
             settings.append(dict(dev=i,trial=name,config=json.dumps(c,separators=(',',':'),sort_keys=True)))
         for name,vals in preds.items():
