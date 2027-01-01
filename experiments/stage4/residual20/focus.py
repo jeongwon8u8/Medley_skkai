@@ -8,6 +8,8 @@ from scipy.special import logit
 root=P/'focus_v3'
 root.mkdir(exist_ok=True)
 signature=hashlib.sha256(b''.join(Path(p).read_bytes() for p in ['focus.py','focused_fit.py'])).hexdigest()
+# Checkpoints from 141d8dc, only JSON metadata serialization changed.
+training_signature='fc07e2428e45844159689b574a5ce511bcecae228417fa16830f3493e2e1c839'
 losses=['base','balanced','weighted','asym']
 adjust=['base','up75','down75','down125','continuous','ridge25','joint25','joint50','temp08','temp13','cut47','cut53','cut56']
 def features(ch):
@@ -27,7 +29,7 @@ def train(f,c,mode,folder):
     if mode=='balanced':c['balance']=1
     if mode=='weighted':c.update(weighted=1,balance=0)
     if mode=='asym':c.update(asym=1)
-    h=hashlib.sha256((json.dumps(c,sort_keys=True)+signature+str(f.j)).encode()).hexdigest()
+    h=hashlib.sha256((json.dumps(c,sort_keys=True)+training_signature+str(f.j)).encode()).hexdigest()
     return np.concatenate([fit(f,np.zeros((f.n,1)),c,list(range(k,k+50,10)),folder/f'{h}_{k}.pt') for k in [7,57]])
 def apply(q,p,adj,ridge,joint):
     if adj=='up75':q=np.where(q>0,.75*q,q)
@@ -57,7 +59,7 @@ def save(path,arrays,info):
     np.savez_compressed(path/'pending.npz',**arrays)
     os.replace(path/'pending.npz',file)
     hashes={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [file,*path.glob('*.pt')]}
-    tmp=path/'pending.json';tmp.write_text(json.dumps(dict(info,hashes=hashes,status='Completed')))
+    tmp=path/'pending.json';tmp.write_text(json.dumps(dict(info,hashes=hashes,status='Completed'),default=lambda a:a.item()))
     os.replace(tmp,path/'run.json')
 def verify(path):
     run=json.loads((path/'run.json').read_text())
