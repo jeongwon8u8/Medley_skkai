@@ -5,7 +5,7 @@ from sklearn.neural_network import MLPRegressor
 
 def anchors(a,b):
     c=clinical(a,np.r_[a,b]);t=y[a]-y[a].mean()
-    return np.array([MLPRegressor((16,8),activation='tanh',solver='adam',learning_rate_init=.01,
+    return np.array([MLPRegressor(hidden_layer_sizes=(16,8),activation='tanh',solver='adam',learning_rate_init=.01,
         max_iter=80,tol=1e-4,random_state=s).fit(c[:len(a)],t).predict(c[len(a):])+y[a].mean() for s in (7,17,27,37,47)])
 
 def votes(a):
