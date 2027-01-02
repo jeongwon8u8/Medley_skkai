@@ -1,0 +1,4 @@
+cohort,n,mean_gain,median_gain,net_better,net_worse,better_all_four,better_none,positive_gain,negative_gain
+all,210,0.20836545,0.17228657,122,88,65,34,0.70362251,-0.47824093
+iowa,100,0.22994136,0.12549709,56,44,33,18,0.80017451,-0.49580991
+pd_eeg,110,0.18875098,0.18704288,66,44,32,16,0.6216996,-0.46067195

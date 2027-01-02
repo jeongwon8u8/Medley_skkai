@@ -1,0 +1,7 @@
+cohort,marker,n,lead_r2,clinical_r2
+all,log_theta_alpha,210,0.6674188,0.1027936
+all,log_relative_alpha,210,0.59644993,0.020700527
+iowa,log_theta_alpha,100,0.54832734,-0.16723788
+iowa,log_relative_alpha,100,0.3616919,-0.33345426
+pd_eeg,log_theta_alpha,110,0.66827389,0.062586505
+pd_eeg,log_relative_alpha,110,0.58636333,-0.33675098

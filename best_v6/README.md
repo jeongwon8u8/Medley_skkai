@@ -82,3 +82,8 @@ python tables.py
 ## 브랜치 정리
 
 [보관 목록](archive.csv)에 있는 18개 탐색 단계별 fold CSV는 [정리 전 커밋](https://github.com/jeongwon8u8/Medley_skkai/tree/5932f19f153c84c6e54c8e9e61ff9bfd7fe9c672/experiments/stage4/residual20/next)에서 Git 객체 해시로 검증해 복구할 수 있다. 요약표와 주요 모델 평가, 의존성이 있는 코드는 보존했다.
+
+## 후속 검증
+
+[연구 종합](STUDY.md) · [동일 분할 비교 및 Holm 검정](COMPARISON.md) · [전체 검정표](results/holm.csv)
+

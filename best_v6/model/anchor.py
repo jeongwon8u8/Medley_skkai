@@ -20,8 +20,10 @@ def preprocess(a, b):
     return make(a), make(b)
 
 
-def clinical_fit(a, b):
+def clinical_fit(a, b, remove=()):
     A, B = preprocess(a, b)
+    A[:, list(remove)] = 0
+    B[:, list(remove)] = 0
     torch.manual_seed(7)
     params = []
     for m, n in [(4, 16), (16, 8), (8, 1)]:
