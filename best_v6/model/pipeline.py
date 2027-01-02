@@ -204,4 +204,13 @@ def save(file, **data):
     assert all(np.isfinite(v).all() for v in data.values())
     tmp = file.with_suffix(".tmp.npz")
     np.savez(tmp, **data)
-    os.replace(tmp, file)
+    import time
+
+    for attempt in range(8):
+        try:
+            os.replace(tmp, file)
+            return
+        except PermissionError:
+            if attempt == 7:
+                raise
+            time.sleep(0.05 * 2**attempt)

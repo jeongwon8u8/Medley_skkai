@@ -30,7 +30,6 @@ def fit(f, c, seeds):
     m = layer(dim, 3, c.get("magnitude_init", 0.05))
     if c["separate"]:
         g += layer(dim, dim, dim**-0.5)
-    params = h + g + m
     args = dict(momentum=0.9) if c["opt"] == "SGD" else {}
     opt = getattr(T.optim, c["opt"])(
         [{"params": h + m}, {"params": g, "lr": c["lr"] * c["ratio"]}],

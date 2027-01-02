@@ -114,7 +114,6 @@ def fit(f, configs, seeds, epochs=60):
     bs = 42 if mini.all() else n
     start = 0
     step = 0
-    history = []
     checkpoints = []
     for ep in range(start, epochs):
         total = 0

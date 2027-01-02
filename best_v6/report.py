@@ -17,6 +17,8 @@ def report():
     rows = []
     parameters = []
     checks = []
+    patient_delta = {}
+    repeats = np.zeros(len(y), dtype=int)
     seed_rows = []
     for i in range(1, 6):
         folds = []
@@ -52,6 +54,7 @@ def report():
             folds.append((w["idx"], w["v"], d))
         idx, r = [np.concatenate([f[t] for f in folds]) for t in [0, 1]]
         assert len(np.unique(idx)) == 168
+        repeats[idx] += 1
         g = groups[idx]
         ix = boot(g)
         yy = y[idx]
@@ -63,6 +66,9 @@ def report():
         for key in [*d, "anchor"]:
             a = stack(key) if key != "anchor" else np.zeros((1, len(idx)))
             q = a.mean(0)
+            patient_delta.setdefault(key, np.zeros(len(y)))[idx] += abs(r - q) - abs(
+                r - best
+            )
             pred = yy - r + q
             paired = effect(r, best, q, ix)
             rows.append(
@@ -100,6 +106,31 @@ def report():
         .reset_index()
     )
     assert abs(avg.set_index("arm").loc["best", "mae"] - 2.2939181) < 1e-6
+    assert (repeats == 4).all() and details.groupby("arm").size().eq(5).all()
+    old = pd.read_csv(dest / "P5F20_summary.csv").set_index("key")
+    ix = boot(groups)
+    intervals = []
+    for row in avg.itertuples():
+        if row.arm.startswith("prior_") or row.arm == "best":
+            key = "MAE10" if row.arm == "best" else row.arm.removeprefix("prior_")
+            for col in ("mae", "rmse", "direction", "balanced", "up", "down"):
+                assert abs(getattr(row, col) - old.loc[key, col]) < 1e-6, (key, col)
+        change = patient_delta[row.arm] / repeats
+        assert abs(change.mean() - row.delta_mae) < 1e-8
+        lo, hi = np.quantile(change[ix].mean(1), [0.025, 0.975])
+        sd = change.std(ddof=1)
+        intervals.append(
+            dict(
+                arm=row.arm,
+                low95=lo,
+                high95=hi,
+                paired_dz=change.mean() / sd if sd > 1e-10 else 0,
+                worse_devs=int(
+                    (details.loc[details.arm == row.arm, "delta_mae"] > 1e-8).sum()
+                ),
+            )
+        )
+    avg = avg.merge(pd.DataFrame(intervals), on="arm", validate="one_to_one")
     for name, data in [
         ("summary", avg),
         ("paired", details),
